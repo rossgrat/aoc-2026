@@ -15,7 +15,8 @@ func main() {
 		panic(err)
 	}
 
-	commands := strings.Split(string(fileBytes), " ")
+	cleanedFile := strings.TrimSpace(string(fileBytes))
+	commands := strings.Split(cleanedFile, " ")
 
 	fmt.Println("Sum:", findSum(commands))
 }
@@ -26,7 +27,7 @@ func findSum(commands []string) int {
 
 	// Generate all permutations of N = input.txt commands, K=3
 	numCommands := len(commands)
-	commandPerms := generatePermutations(numCommands, commandDepth)
+	commandPerms := generatePermutationsWithRepetition(numCommands, commandDepth)
 
 	// For each permutation, run the commands on display value
 	seen := make(map[int]struct{})
@@ -34,11 +35,11 @@ func findSum(commands []string) int {
 		displayVal := 0
 		for _, command := range perm {
 			displayVal = commandToOp[command](displayVal)
-		}
 
-		// Save the final display value, determining if it has been seen before or not
-		if _, ok := seen[displayVal]; !ok {
-			seen[displayVal] = struct{}{}
+			//Save the display value, determining if it has been seen before or not
+			if _, ok := seen[displayVal]; !ok {
+				seen[displayVal] = struct{}{}
+			}
 		}
 	}
 
@@ -50,27 +51,37 @@ func findSum(commands []string) int {
 	return sum
 }
 
-func generatePermutations(n, k int) [][]Command {
-	perms := [][]Command{}
+// N permute K with repetitions (N choose K is for combinations)
+func generatePermutationsWithRepetition(n, k int) [][]int {
+	if k == 0 {
+		return [][]int{{}}
+	}
 
-	// TODO
+	smallerPerms := generatePermutationsWithRepetition(n, k-1)
 
-	return perms
+	newPerms := [][]int{}
+	for i := range n {
+		for _, smallerPerm := range smallerPerms {
+			newPerm := append([]int{i}, smallerPerm...)
+			newPerms = append(newPerms, newPerm)
+		}
+	}
+
+	return newPerms
 }
 
-func mapCommandStrsToOps(commands []string) map[Command]Op {
-	commandsToOp := make(map[Command]Op)
+func mapCommandStrsToOps(commands []string) map[int]Op {
+	commandsToOp := make(map[int]Op)
 
 	for i, command := range commands {
 		op := parseOp(command)
-		commandsToOp[Command(i)] = op
+		commandsToOp[i] = op
 	}
 
 	return commandsToOp
 }
 
 func parseOp(command string) Op {
-
 	command = strings.Trim(command, "[]")
 
 	switch {
@@ -102,11 +113,9 @@ func parseOp(command string) Op {
 	}
 }
 
-type Command int
-
+// Attempt to do all ops without converting to string
 type Op func(display int) int
 
-// Attempt to do all ops without converting to string
 func appendWith(val int) Op {
 	return func(display int) int {
 		display *= 10
@@ -126,15 +135,36 @@ func divideBy(divisor int) Op {
 }
 func replace(from, to int) Op {
 	return func(display int) int {
+		new := 0
+		place := 1
+		for {
+			rightmost := display % 10
+			if rightmost != from {
+				new += (rightmost * place)
+			} else {
+				new += (to * place)
+			}
+			place *= 10
+			display /= 10
 
-		return -1 // TODO
+			if display == 0 {
+				break
+			}
+		}
+		return new
 	}
 }
 func oct() Op {
 	return func(display int) int {
-		octalStr := strconv.FormatInt(int64(display), 8)
-		decimal, _ := strconv.Atoi(octalStr)
-		return decimal
+		new := 0
+		place := 1
+		for display > 0 {
+			rightmost := display % 8
+			new += rightmost * place
+			place *= 10
+			display /= 8
+		}
+		return new
 	}
 }
 func backspace() Op {
@@ -145,5 +175,4 @@ func backspace() Op {
 
 		return display
 	}
-
 }
